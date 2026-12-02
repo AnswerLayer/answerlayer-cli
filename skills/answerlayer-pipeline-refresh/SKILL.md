@@ -27,9 +27,13 @@ row-insert command.
 Use the first installed command:
 
 ```bash
-command -v answerlayer.js >/dev/null && echo answerlayer.js \
-  || command -v answerlayer >/dev/null && echo answerlayer \
-  || echo "npx -y @answerlayer/cli"
+if command -v answerlayer.js >/dev/null; then
+  echo answerlayer.js
+elif command -v answerlayer >/dev/null; then
+  echo answerlayer
+else
+  echo "npx -y @answerlayer/cli"
+fi
 ```
 
 Reuse that command as `AL`. Verify authentication without printing the key:
