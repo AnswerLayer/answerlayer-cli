@@ -96,9 +96,13 @@ This workflow is for Docker Compose development only. Do not run
 Pick the command once per session and reuse it. Run:
 
 ```bash
-command -v answerlayer.js >/dev/null && echo answerlayer.js \
-  || command -v answerlayer >/dev/null && echo answerlayer \
-  || echo "npx -y @answerlayer/cli"
+if command -v answerlayer.js >/dev/null; then
+  echo answerlayer.js
+elif command -v answerlayer >/dev/null; then
+  echo answerlayer
+else
+  echo "npx -y @answerlayer/cli"
+fi
 ```
 
 - `answerlayer.js` — ships with this plugin and is on your PATH (works offline).

@@ -224,6 +224,7 @@ answerlayer pipelines runs start <pipeline-id> --wait --json
 answerlayer pipelines runs start <pipeline-id> \
   --dataset agep --dataset agepxbplp \
   --idempotency-key census-2021-backfill --wait --json
+answerlayer pipelines runs list <pipeline-id> --json
 answerlayer pipelines runs get <pipeline-id> <run-id> --json
 answerlayer pipelines runs retry <pipeline-id> <run-id> \
   --idempotency-key census-2021-retry-1 --wait --json
@@ -285,6 +286,19 @@ answerlayer skills install
 This installs to `~/.codex/skills/answerlayer` by default. Use `--path` for a
 different skill directory; an existing skill is never replaced unless you pass
 `--force`.
+
+Install the focused operator skill for adding new source data to an existing
+API pipeline dataset with:
+
+```bash
+answerlayer skills install pipeline-refresh
+```
+
+This installs to `~/.codex/skills/answerlayer-pipeline-refresh`. It guides an
+agent through selecting the existing pipeline and dataset scope, confirming the
+production run, using an upstream event as the idempotency key, and verifying
+publication and metadata synchronization without changing the promoted
+revision.
 
 The recommended path is one command:
 
