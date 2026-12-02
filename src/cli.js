@@ -96,12 +96,38 @@ function installSkill(command, parsed, io) {
     throw usage("Expected `answerlayer skills install`");
   }
 
+  const requestedSkill = parsed.positionals[2] || "answerlayer";
+  const skill = {
+    answerlayer: {
+      directory: "answerlayer",
+      targetName: "answerlayer",
+      label: "AnswerLayer",
+    },
+    "pipeline-refresh": {
+      directory: "answerlayer-pipeline-refresh",
+      targetName: "answerlayer-pipeline-refresh",
+      label: "AnswerLayer pipeline refresh",
+    },
+    "answerlayer-pipeline-refresh": {
+      directory: "answerlayer-pipeline-refresh",
+      targetName: "answerlayer-pipeline-refresh",
+      label: "AnswerLayer pipeline refresh",
+    },
+  }[requestedSkill];
+
+  if (!skill || parsed.positionals.length > 3) {
+    throw usage(
+      "Unknown skill. Choose `answerlayer` (default) or `pipeline-refresh`.",
+    );
+  }
+
   const source = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "../skills/answerlayer",
+    `../skills/${skill.directory}`,
   );
   const codexHome = io.env.CODEX_HOME || path.join(os.homedir(), ".codex");
-  const target = firstValue(parsed.flags.path) || path.join(codexHome, "skills", "answerlayer");
+  const target = firstValue(parsed.flags.path)
+    || path.join(codexHome, "skills", skill.targetName);
 
   if (fs.existsSync(target) && !parsed.flags.force) {
     throw usage(
@@ -111,7 +137,7 @@ function installSkill(command, parsed, io) {
 
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   fs.cpSync(source, target, { recursive: true, force: true });
-  write(io.stdout, `Installed AnswerLayer skill to ${target}\n`);
+  write(io.stdout, `Installed ${skill.label} skill to ${target}\n`);
 }
 
 async function initialize(parsed, io) {
@@ -379,6 +405,17 @@ async function handlePipelineRuns(client, base, positionals, parsed, io) {
   const action = requirePositional(positionals, 0, "pipeline runs action");
   const pipelineId = requirePositional(positionals, 1, "pipeline id");
   const pipelinePath = `${base}/${encodeURIComponent(pipelineId)}`;
+
+  if (action === "list") {
+    return requestAndPrint(client, "GET", `${pipelinePath}/runs`, parsed, io, {
+      query: dropUndefined({
+        limit: parseInteger(firstValue(parsed.flags.limit), undefined),
+        offset: parseInteger(firstValue(parsed.flags.offset), undefined),
+        status: firstValue(parsed.flags.status),
+        trigger: firstValue(parsed.flags.trigger),
+      }),
+    });
+  }
 
   if (action === "start" || action === "run") {
     const body = await readData(parsed.flags, io, {
@@ -2500,7 +2537,7 @@ function helpText() {
   return `AnswerLayer CLI
 
 Usage:
-  answerlayer skills install [--path <directory>] [--force]
+  answerlayer skills install [answerlayer|pipeline-refresh] [--path <directory>] [--force]
   answerlayer local init [--image <image>] [--port <port>]
   answerlayer local start [--no-demo]
   answerlayer local status|logs|stop
@@ -2520,7 +2557,7 @@ Core:
   answerlayer api-keys list|create|revoke
   answerlayer pipelines list|create|get|update|enable|disable|archive
   answerlayer pipelines revisions list|get|push|validate|connection-test|probe|promote|diff|rollback <pipeline-id> [revision-id]
-  answerlayer pipelines runs start|get|retry|cancel <pipeline-id> [run-id]
+  answerlayer pipelines runs list|start|get|retry|cancel <pipeline-id> [run-id]
   answerlayer pipelines schedule get|set|update|pause|resume|delete <pipeline-id>
   answerlayer connections supported|list|get|create|update|delete|schema|test
   answerlayer metadata structure|tables|columns|pii-summary|pii-settings|detect-pii

@@ -61,6 +61,39 @@ test("skills install requires --force to replace an existing skill", async () =>
   );
 });
 
+test("skills install pipeline-refresh copies the focused pipeline skill", async () => {
+  const target = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "al-cli-skill-")),
+    "answerlayer-pipeline-refresh",
+  );
+  const output = captureStream();
+
+  await main(["skills", "install", "pipeline-refresh", "--path", target], {
+    env: {},
+    stdin: readableStdin(),
+    stdout: output,
+    stderr: captureStream(),
+  });
+
+  const skill = fs.readFileSync(path.join(target, "SKILL.md"), "utf8");
+  assert.match(skill, /existing dataset/i);
+  assert.match(skill, /idempotency/i);
+  assert.doesNotMatch(skill, /al_live_/);
+  assert.match(output.text(), /Installed AnswerLayer pipeline refresh skill/);
+});
+
+test("skills install rejects unknown skill names", async () => {
+  await assert.rejects(
+    main(["skills", "install", "unknown"], {
+      env: {},
+      stdin: readableStdin(),
+      stdout: captureStream(),
+      stderr: captureStream(),
+    }),
+    /Choose `answerlayer` \(default\) or `pipeline-refresh`/,
+  );
+});
+
 test("init verifies an API key before saving the configuration", async () => {
   const originalFetch = globalThis.fetch;
   const configPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "al-cli-init-")), "config.json");
@@ -2817,6 +2850,44 @@ test("pipelines runs start returns failure evidence and a failing exit", async (
     status: "failed",
     error: "Fixture contract failed",
   });
+});
+
+test("pipelines runs list reports run history and active-run state", async () => {
+  const originalFetch = globalThis.fetch;
+  const output = captureStream();
+
+  globalThis.fetch = async (url, init) => {
+    assert.equal(
+      String(url),
+      "https://answerlayer.example/api/v1/api-pipelines/pipeline-1/runs?limit=25&offset=5&status=running&trigger=manual",
+    );
+    assert.equal(init.method, "GET");
+    return new Response(JSON.stringify({
+      runs: [{ id: "run-1", status: "running" }],
+      total: 1,
+      active_run: { id: "run-1", status: "running" },
+      last_success: null,
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  try {
+    await main([
+      "pipelines", "runs", "list", "pipeline-1",
+      "--limit", "25", "--offset", "5", "--status", "running", "--trigger", "manual",
+      "--base-url", "https://answerlayer.example",
+      "--api-key", "al_live_test",
+      "--json",
+    ], {
+      env: {}, stdin: readableStdin(), stdout: output, stderr: captureStream(),
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(JSON.parse(output.text()).active_run.id, "run-1");
 });
 
 test("pipelines runs start sends explicit dataset scope and idempotency", async () => {
